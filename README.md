@@ -1,13 +1,29 @@
-# Grok Bot
+# Grok Bot ESP32
+
+**[Flyer and user guide (PDF)](docs/Grok-Bot-flyer.pdf)** · [Download firmware](../../releases/latest) · [Flash instructions](#flash-a-release) · [Web version of the guide](docs/index.html)
 
 A "Hey Grok" voice assistant on the Freenove **FNK0104N** (ESP32-S3, 3.5" 480x320 touch screen, ES8311 codec with
 microphone and speaker). Grok runs in xAI's cloud over its realtime voice API; the wake word runs on the device.
+It answers questions (with web and X search), sets cooking timers, keeps reminders, announces calendar meetings
+and controls Smart Life lights and plugs.
 
-Status: **0.1.0, running on the board.** Conversations, wake word, playback and captions tested on the device
-(December 2026).
+<p>
+<img src="docs/img/10_idle.png" width="240" alt="Waiting for Hey Grok">
+<img src="docs/img/12_listening.png" width="240" alt="Listening, microphone green">
+<img src="docs/img/14_speaking_2.png" width="240" alt="Answering, with a caption">
+</p>
+<p>
+<img src="docs/img/16_timers.png" width="240" alt="Three timers, one ringing">
+<img src="docs/img/02_hotspot.png" width="240" alt="WiFi setup QR code">
+<img src="docs/img/03_sign_in.png" width="240" alt="Sign-in QR code for the settings page">
+</p>
 
-**Flyer and user guide:** [`docs/index.html`](docs/index.html) (open it in a browser). For educational purposes only;
-this project is not supported in any way.
+> **For educational purposes only.** Grok Bot is a personal hobby project shared so others can learn from it. It is
+> not a product and is **not supported in any way**: no help, fixes, updates or warranty. Use it at your own risk,
+> and never rely on it for medication, safety or emergency alerts. Not affiliated with or endorsed by xAI, X,
+> Freenove, Tuya, Smart Life, Google or Amazon.
+
+Status: **0.1.0, running on the board** (December 2026).
 
 ## Features
 

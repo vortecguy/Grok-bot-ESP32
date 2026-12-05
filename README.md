@@ -1,6 +1,6 @@
 # Grok Bot ESP32
 
-**[Flyer and user guide (PDF)](docs/Grok-Bot-flyer.pdf)** · [Download firmware](../../releases/latest) · [Flash instructions](#flash-a-release) · [Web version of the guide](docs/index.html)
+**[Project page](https://vortecguy.github.io/Grok-bot-ESP32/)** · [Flyer and user guide (PDF)](docs/Grok-Bot-flyer.pdf) · [Download firmware](../../releases/latest) · [Flash instructions](#flash-a-release)
 
 A "Hey Grok" voice assistant on the Freenove **FNK0104N** (ESP32-S3, 3.5" 480x320 touch screen, ES8311 codec with
 microphone and speaker). Grok runs in xAI's cloud over its realtime voice API; the wake word runs on the device.

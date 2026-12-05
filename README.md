@@ -6,6 +6,9 @@ microphone and speaker). Grok runs in xAI's cloud over its realtime voice API; t
 Status: **0.1.0, running on the board.** Conversations, wake word, playback and captions tested on the device
 (December 2026).
 
+**Flyer and user guide:** [`docs/index.html`](docs/index.html) (open it in a browser). For educational purposes only;
+this project is not supported in any way.
+
 ## Features
 
 | Feature | How |

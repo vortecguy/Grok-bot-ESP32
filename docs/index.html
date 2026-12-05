@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grok Bot ESP32 Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a hobby gadget's flyer, then a calm owner's manual
+   IDEA the printed fold-out that comes in the box: front panel poster, inside pages the guide
+   PICTURE the device itself, large, showing Grok answering, with the things you can say beside it
+   COLOUR device black ground, Grok orange #ee723a, mic green #30d158 as the sharp accent; guide in white or night
+   TYPE Archivo wide 800 for display, Inter for text
+   LAYOUT laptop: name across the top, device and phrases share one row; phone: name, device, phrases stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111111);--ink:light-dark(#141414,#ececec);--mute:light-dark(#5a5a5a,#a5a5a5);--line:light-dark(#e3e3e3,#2a2a2a);--panel:light-dark(#fbf3ee,#1c1612);--or:#ee723a;--ord:light-dark(#b8501f,#f28a5a);--gr:#30d158}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:var(--ord)}
+h1,h2,h3{font-family:Archivo,"Arial Black",Inter,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.warn{background:var(--or);color:#140a04;padding:10px max(5vw,16px);font-size:15px;font-weight:600;text-align:center}
+.flyer{background:#0a0a0a;color:#f2f2f2}
+.flyer h1{font-size:clamp(56px,10vw,128px);color:#fff}
+.flyer h1 span{color:var(--or)}
+.lede{font-size:clamp(18px,2vw,22px);color:#cfcfcf;max-width:36em;margin:14px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;margin-top:clamp(24px,4vw,48px)}
+.device{background:linear-gradient(160deg,#2b2b2b,#121212 55%,#050505);border-radius:26px;padding:clamp(14px,2.2vw,26px);box-shadow:inset 0 1px 0 #4a4a4a,0 30px 60px -30px #000,0 0 0 1px #1f1f1f}
+.device .glass{border-radius:8px;overflow:hidden;background:#000;box-shadow:0 0 0 2px #000,0 0 46px -6px rgba(238,114,58,.55);animation:glow 3.2s ease-in-out infinite}
+.device .glass img{width:100%;image-rendering:auto}
+.device .foot{display:flex;justify-content:space-between;color:#7d7d7d;font-size:13px;margin-top:10px}
+@keyframes glow{50%{box-shadow:0 0 0 2px #000,0 0 70px 2px rgba(238,114,58,.75)}}
+@media(prefers-reduced-motion:reduce){.device .glass{animation:none}}
+.say h2{font-size:22px;color:#fff;margin-bottom:14px}
+.say ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.say li{background:#1a1a1a;border:1px solid #2c2c2c;border-radius:18px 18px 18px 4px;padding:10px 16px;color:#f0f0f0}
+.say li b{color:var(--or);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:18px 32px;margin-top:clamp(28px,4vw,48px);padding-top:22px;border-top:1px solid #2a2a2a;color:#bdbdbd;font-size:15px}
+.facts b{display:block;color:#fff;font-size:16px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);padding:8px 12px;border-radius:999px;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel);outline:2px solid var(--or);outline-offset:-2px}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section h2{font-size:clamp(32px,4vw,44px);margin-bottom:10px}
+section h3{font-size:21px;margin:28px 0 6px}
+.intro{color:var(--mute);max-width:46em;margin:0 0 22px}
+.gal-shell{position:relative}
+.gal{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px}
+.gal figure{flex:0 0 min(400px,82%);scroll-snap-align:start;margin:0}
+.gal img{width:100%;border-radius:10px;border:8px solid #161616;background:#000}
+.gal figcaption{font-size:15px;margin-top:8px;color:var(--mute)}
+.gal figcaption b{color:var(--ink);display:block}
+.galbtn{display:flex;gap:10px;margin-top:10px}
+button{font:600 15px Inter,sans-serif;min-height:44px;min-width:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--or)}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+ol.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:18px}
+ol.steps li{counter-increment:s;position:relative;padding-left:58px;max-width:44em}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:-4px;font:800 34px/1 Archivo,sans-serif;font-stretch:112%;color:var(--or)}
+ol.steps li b{display:block}
+.shot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:28px;align-items:start}
+.shot img{border-radius:8px;border:6px solid #161616}
+.shot figure{margin:0}
+.shot figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.card{background:var(--panel);border-radius:14px;padding:20px 22px}
+.card p{margin:.4em 0}
+q{quotes:"\201C" "\201D"}
+.ex{font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{font-weight:600;width:30%}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+code{font-size:14px;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#141414;color:#eee;padding:14px 16px;border-radius:10px;font-size:14px}
+.note{border-left:4px solid var(--or);padding:4px 0 4px 16px;color:var(--mute);max-width:46em}
+footer{background:#0a0a0a;color:#cfcfcf}
+footer h2{color:#fff;font-size:28px;margin-bottom:12px}
+footer p{max-width:52em;margin:.5em 0}
+@media(max-width:820px){.stage,.cols,.shot{grid-template-columns:minmax(0,1fr)}.shot figure{max-width:340px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}td:first-child{width:auto}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack td:first-child{font-size:15px}ol.steps li{padding-left:44px}}
+</style>
+</head>
+<body>
+
+<div class="warn" role="note">For educational purposes only. Grok Bot is a hobby project, not a product, and is not supported in any way.</div>
+
+<header class="flyer band">
+  <div class="wrap">
+    <h1>Grok <span>Bot</span></h1>
+    <p class="lede">A <q>Hey Grok</q> voice assistant you build yourself on a 3.5-inch ESP32-S3 touch screen. Ask questions, set kitchen timers, get reminders and meeting alerts, and switch your Smart Life lights, all by voice.</p>
+    <div class="stage">
+      <div class="device" aria-label="The Grok Bot screen while Grok answers">
+        <div class="glass"><img src="img/14_speaking_2.png" alt="Grok's orange character speaking, with the end of its answer as a caption below" width="480" height="320"></div>
+        <div class="foot"><span>Freenove FNK0104N</span><span>ESP32-S3 · 480×320 touch</span></div>
+      </div>
+      <div class="say">
+        <h2>Just say</h2>
+        <ul>
+          <li><b>Hey Grok,</b> set a 10 minute timer for the pasta.</li>
+          <li><b>Hey Grok,</b> remind me tomorrow at 3 pm to call the plumber.</li>
+          <li><b>Hey Grok,</b> what's on my calendar today?</li>
+          <li><b>Hey Grok,</b> turn off the living room light.</li>
+          <li><b>Hey Grok,</b> what's the latest news on the launch?</li>
+          <li><b>Thank you.</b> It stops listening.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="facts">
+      <div><b>Wake word on the device</b>Nothing is sent until you say <q>Hey Grok</q> or tap the screen.</div>
+      <div><b>Real conversation</b>xAI's realtime voice API. Follow-ups without the wake word.</div>
+      <div><b>Live answers</b>Web and X search for news, weather and scores.</div>
+      <div><b>Your keys stay home</b>Entered on the device's own settings page, never in the code.</div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#screens">Screens</a><a href="#setup">Set up</a><a href="#talk">Talking</a><a href="#timers">Timers</a><a href="#reminders">Reminders</a><a href="#calendar">Calendar</a><a href="#smarthome">Smart home</a><a href="#settings">Settings</a><a href="#trouble">Troubleshooting</a><a href="#firmware">Firmware</a><a href="#disclaimer">Disclaimer</a>
+</nav>
+
+<section id="screens" class="band">
+  <div class="wrap">
+    <h2>What you'll see</h2>
+    <p class="intro">The orange character shows what Grok is doing. The microphone icon at the top left shows whether it can hear you, and the clock and any running timers sit at the top right.</p>
+    <div class="gal-shell">
+      <div class="gal" id="gal" tabindex="0" aria-label="Screenshots, scroll sideways">
+        <figure><img src="img/10_idle.png" alt="Idle screen" width="480" height="320" loading="lazy"><figcaption><b>Waiting</b>Gray microphone: listening only for <q>Hey Grok</q>.</figcaption></figure>
+        <figure><img src="img/12_listening.png" alt="Listening screen" width="480" height="320" loading="lazy"><figcaption><b>Listening</b>Green microphone, character grows and glows. Speak now.</figcaption></figure>
+        <figure><img src="img/13_thinking.png" alt="Thinking screen" width="480" height="320" loading="lazy"><figcaption><b>Thinking</b>Grok is working out the answer, or searching.</figcaption></figure>
+        <figure><img src="img/14_speaking_2.png" alt="Speaking screen with caption" width="480" height="320" loading="lazy"><figcaption><b>Answering</b>Captions follow the voice as it speaks.</figcaption></figure>
+        <figure><img src="img/16_timers.png" alt="Timers screen with an alarm" width="480" height="320" loading="lazy"><figcaption><b>Timers</b>Running timers at the top right; an orange line when one goes off.</figcaption></figure>
+        <figure><img src="img/11_muted.png" alt="Muted screen" width="480" height="320" loading="lazy"><figcaption><b>Muted</b>Red microphone: nothing is heard until you tap it again.</figcaption></figure>
+        <figure><img src="img/02_hotspot.png" alt="WiFi setup screen with QR code" width="480" height="320" loading="lazy"><figcaption><b>WiFi setup</b>First start: scan to join the setup hotspot.</figcaption></figure>
+        <figure><img src="img/03_sign_in.png" alt="Sign in screen with QR code" width="480" height="320" loading="lazy"><figcaption><b>Sign in</b>Scan to open the settings page and paste your xAI key.</figcaption></figure>
+        <figure><img src="img/15_error.png" alt="Error screen" width="480" height="320" loading="lazy"><figcaption><b>Can't connect</b>Dimmed character and a red message. See Troubleshooting.</figcaption></figure>
+      </div>
+      <div class="galbtn"><button type="button" id="prev" aria-label="Previous screenshot">Previous</button><button type="button" id="next" aria-label="Next screenshot">Next</button></div>
+    </div>
+    <p class="note">Screens are rendered from the device's own drawing code; the time, timers and caption are examples.</p>
+  </div>
+</section>
+
+<section id="setup" class="band" style="background:var(--panel)">
+  <div class="wrap shot">
+    <div>
+      <h2>Set it up in five steps</h2>
+      <p class="intro">You need the Freenove FNK0104N board, a USB-C power supply, 2.4 GHz WiFi and your own xAI API key. xAI bills that key for what you use.</p>
+      <ol class="steps">
+        <li><b>Flash the firmware.</b>Install the release image from the project's GitHub page (see Firmware below).</li>
+        <li><b>Power it up.</b>The screen shows a QR code and the name and password of its setup hotspot, <code>GrokBot-</code> followed by six characters.</li>
+        <li><b>Join the hotspot and pick your WiFi.</b>Scan the code with your phone. A page opens; choose your home network and enter its password.</li>
+        <li><b>Sign in.</b>A second QR code opens the settings page (<code>http://grokbot.local/param</code> also works). Paste an API key from <a href="https://console.x.ai">console.x.ai</a> and save. The device checks the key with xAI.</li>
+        <li><b>Say <q>Hey Grok</q>.</b>The microphone turns green and the character glows: ask away.</li>
+      </ol>
+    </div>
+    <figure><img src="img/03_sign_in.png" alt="Sign in screen" width="480" height="320" loading="lazy"><figcaption>Step 4: the sign-in screen.</figcaption></figure>
+  </div>
+</section>
+
+<section id="talk" class="band">
+  <div class="wrap">
+    <h2>Talking to Grok</h2>
+    <div class="cols">
+      <div>
+        <h3>Start</h3>
+        <p>Say <span class="ex"><q>Hey Grok</q></span> from across the room, or tap the character. A short tone plays and the microphone turns green.</p>
+        <h3>Follow up</h3>
+        <p>After each answer Grok keeps listening for 16 seconds, so you can ask the next thing without the wake word. Then it hangs up with a tone and the microphone goes gray.</p>
+        <h3>Finish</h3>
+        <p>Say <span class="ex"><q>stop</q></span>, <span class="ex"><q>thank you</q></span>, <span class="ex"><q>that's all</q></span> or <span class="ex"><q>goodbye</q></span> and it stops listening at once. Or hold the character for 1 second.</p>
+        <h3>Interrupt</h3>
+        <p>The microphone is off while Grok speaks (there is no echo cancelling), so tap the character to cut it short and ask something else.</p>
+      </div>
+      <div>
+        <h3>Touch</h3>
+        <table>
+          <thead><tr><th>Do this</th><th>It does</th></tr></thead>
+          <tbody>
+            <tr><td>Tap the character</td><td>Start listening; while Grok talks, stop it and listen</td></tr>
+            <tr><td>Hold the character 1 s</td><td>Hang up</td></tr>
+            <tr><td>Tap the microphone</td><td>Mute or unmute (remembered after a restart)</td></tr>
+            <tr><td>Tap anywhere while an alarm rings</td><td>Silence it</td></tr>
+            <tr><td>Hold the screen 6 s</td><td>Reopen the WiFi setup hotspot</td></tr>
+          </tbody>
+        </table>
+        <h3>Microphone icon</h3>
+        <p><span class="dot" style="background:#8e8e8e"></span>Gray: waiting for <q>Hey Grok</q><br><span class="dot" style="background:var(--gr)"></span>Green: in a conversation<br><span class="dot" style="background:#eb4034"></span>Red with a slash: muted</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="timers" class="band" style="background:var(--panel)">
+  <div class="wrap shot">
+    <div>
+      <h2>Cooking timers</h2>
+      <div class="card">
+        <p class="ex"><q>Set a 5 minute timer for the eggs.</q></p>
+        <p class="ex"><q>Set a 12 minute pasta timer and a 1 hour roast timer.</q></p>
+        <p class="ex"><q>How long is left on the pasta?</q></p>
+        <p class="ex"><q>Cancel the eggs timer.</q></p>
+      </div>
+      <p>Up to 8 timers run at once and count down at the top right. When one finishes it beeps, then Grok says <q>Your eggs timer is done</q>, then two more rounds of beeps while it listens, and repeats for up to 5 minutes.</p>
+      <p>To silence it, say <span class="ex"><q>thank you</q></span> or <span class="ex"><q>stop</q></span> between the beeps, tap the screen, or say <q>Hey Grok</q>.</p>
+      <p class="note">Timers are lost if the device restarts or loses power.</p>
+    </div>
+    <figure><img src="img/16_timers.png" alt="Timers screen" width="480" height="320" loading="lazy"><figcaption>Three timers, one ringing.</figcaption></figure>
+  </div>
+</section>
+
+<section id="reminders" class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Reminders</h2>
+      <p>Grok announces a reminder out loud when it's due, starting a conversation so you can answer.</p>
+      <div class="card">
+        <p class="ex"><q>Remind me tomorrow at 3 pm to call the plumber.</q></p>
+        <p class="ex"><q>Remind me in 20 minutes to move the laundry.</q></p>
+        <p class="ex"><q>What reminders do I have?</q></p>
+        <p class="ex"><q>Cancel the plumber reminder.</q></p>
+      </div>
+      <p>Up to 30 reminders are kept, and they survive a restart. If the device is muted or offline when one is due, it rings instead and shows the reminder on the screen.</p>
+    </div>
+    <div id="calendar">
+      <h2>Calendar alerts</h2>
+      <p>Grok can read a Google Calendar and warn you before meetings.</p>
+      <ol class="steps">
+        <li><b>Copy the secret address.</b>In Google Calendar on a computer: Settings, your calendar, Integrate calendar, <q>Secret address in iCal format</q>.</li>
+        <li><b>Paste it on the settings page</b> under Calendar. It is stored like a password and never shown again.</li>
+        <li><b>Choose the warning time.</b>5 minutes before by default; 0 turns alerts off.</li>
+      </ol>
+      <p>The calendar is checked every 10 minutes. Ask <span class="ex"><q>What's on my calendar tomorrow?</q></span></p>
+      <p class="note">Anyone with the secret address can read your calendar. Keep it private.</p>
+    </div>
+  </div>
+</section>
+
+<section id="smarthome" class="band" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Smart Life lights and plugs</h2>
+    <p class="intro">Grok talks to the same Tuya cloud the Smart Life app uses. It finds your devices by the names you gave them in the app, and checks what each one accepts (for example a dimmer's brightness range) before changing it.</p>
+    <div class="cols">
+      <ol class="steps">
+        <li><b>Create a Tuya cloud project.</b>Sign up at <a href="https://platform.tuya.com">platform.tuya.com</a>, then Cloud, Create Cloud Project, type Smart Home. Pick the data center for your app account's region (the app shows it under Me, Settings, Account and Security).</li>
+        <li><b>Link your Smart Life account.</b>In the project: Devices, Link App Account, Add App Account. Scan the QR code from the Smart Life app (Me, scan icon at the top). Use automatic linking.</li>
+        <li><b>Copy the Access ID and Access Secret</b> from the project's Overview page onto the device's settings page, with the data center code (for example <code>ue</code> for Eastern America).</li>
+        <li><b>Try it:</b> <q>Hey Grok, what lights are on?</q></li>
+      </ol>
+      <div>
+        <div class="card">
+          <p class="ex"><q>Turn off the living room light.</q></p>
+          <p class="ex"><q>Set the bedroom light to 50 percent.</q></p>
+          <p class="ex"><q>Turn on the entry light and the porch plug.</q></p>
+          <p class="ex"><q>Is the garage light on?</q></p>
+        </div>
+        <p>Each command takes about 2 seconds. Tuya's free developer plan has to be extended from time to time on platform.tuya.com; when it lapses, commands stop working.</p>
+        <p><b>Home Assistant instead?</b> Enter its address and a long-lived access token on the settings page, and Grok passes commands to Home Assistant's Assist.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="settings" class="band">
+  <div class="wrap">
+    <h2>Settings page</h2>
+    <p class="intro">Open <code>http://grokbot.local/</code> or the device's address on your network. Secret fields are left blank to keep what is saved; type <code>-</code> to remove one.</p>
+    <table class="stack">
+      <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td>xAI API key</td><td>Your key from console.x.ai. Type 1 in Sign out to remove it.</td><td>None</td></tr>
+        <tr><td>Agent name</td><td>The name shown under the character</td><td>Grok</td></tr>
+        <tr><td>Voice</td><td>ara, eve, rex, sal, leo and others</td><td>ara</td></tr>
+        <tr><td>Extra instructions</td><td>Personality or house rules for Grok</td><td>None</td></tr>
+        <tr><td>Discussion mode</td><td>Seconds to keep listening after an answer (0 = off)</td><td>16</td></tr>
+        <tr><td>Listen for <q>Hey Grok</q></td><td>Wake word on or off (tap to talk still works)</td><td>On</td></tr>
+        <tr><td>Tones, captions</td><td>Start and end tones; Grok's words on the screen</td><td>On</td></tr>
+        <tr><td>Web and X search</td><td>Lets Grok look things up</td><td>On</td></tr>
+        <tr><td>Volume, brightness</td><td>Percent</td><td></td></tr>
+        <tr><td>Time zone, 24-hour clock</td><td>Time zone in POSIX form, e.g. <code>EST5EDT,M3.2.0,M11.1.0</code></td><td></td></tr>
+        <tr><td>Flip</td><td>Turns the picture upside down</td><td>Off</td></tr>
+        <tr><td>Calendar, warning minutes</td><td>See Calendar alerts</td><td>5 min</td></tr>
+        <tr><td>Tuya data center, ID, secret</td><td>See Smart Life</td><td>ue</td></tr>
+        <tr><td>Home Assistant address, token</td><td>Optional alternative for smart home</td><td>None</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="trouble" class="band" style="background:var(--panel)">
+  <div class="wrap shot">
+    <div>
+      <h2>Troubleshooting</h2>
+      <table class="stack">
+        <thead><tr><th>You see or hear</th><th>Try</th></tr></thead>
+        <tbody>
+          <tr><td><q>Couldn't reach Grok. Check the API key</q></td><td>Check the key and its credit at console.x.ai, and that the WiFi has internet. Restart the device by unplugging it.</td></tr>
+          <tr><td>It doesn't answer <q>Hey Grok</q></td><td>Check the microphone isn't red. Speak a little closer, or tap the character instead.</td></tr>
+          <tr><td>It hangs up before you finish</td><td>Raise Discussion mode on the settings page.</td></tr>
+          <tr><td>Clock or meeting times are an hour off</td><td>Set the Time zone. Events made in another time zone are read as local time.</td></tr>
+          <tr><td>Smart home commands fail</td><td>Check the data center code, and that the Tuya developer plan hasn't lapsed.</td></tr>
+          <tr><td>Moved house or changed WiFi</td><td>Hold the screen for 6 seconds to open the setup hotspot again.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <figure><img src="img/15_error.png" alt="Error screen" width="480" height="320" loading="lazy"><figcaption>The error screen.</figcaption></figure>
+  </div>
+</section>
+
+<section id="firmware" class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Firmware</h2>
+      <p>Each release on the project's GitHub page has two files:</p>
+      <p><b><code>GrokBot-ESP32-v0.1.0-full.bin</code></b> for a new board, written at address 0x0. It erases saved WiFi and keys.</p>
+      <p><b><code>GrokBot-ESP32-v0.1.0-app.bin</code></b> to update a board, written at 0x10000. Settings are kept.</p>
+    </div>
+    <div>
+      <pre><code>esptool.py --chip esp32s3 write_flash 0x0 GrokBot-ESP32-v0.1.0-full.bin
+esptool.py --chip esp32s3 write_flash 0x10000 GrokBot-ESP32-v0.1.0-app.bin</code></pre>
+      <p>To build from source: <code>pio run -e fnk0104n -t upload</code> with PlatformIO.</p>
+    </div>
+  </div>
+</section>
+
+<footer id="disclaimer" class="band">
+  <div class="wrap">
+    <h2>For educational purposes only</h2>
+    <p>Grok Bot is a personal, educational hobby project shared so others can learn from it. It is not a product and is <b>not supported in any way</b>: no help, fixes, updates or warranty of any kind. It is provided as is, and you use it entirely at your own risk.</p>
+    <p>Do not rely on it for anything important. Timers, reminders and meeting alerts can be missed through power loss, WiFi or cloud outages, or bugs. Never use it for medication, safety or emergency alerts.</p>
+    <p>Conversations are sent to xAI's cloud and smart home commands to Tuya's, under your own accounts and their terms; you pay for any API usage. The wake word model is for non-commercial personal use.</p>
+    <p>Not affiliated with, endorsed by or sponsored by xAI, X, Freenove, Tuya, Smart Life, Google or Amazon. Their names are used only to describe what this project works with.</p>
+  </div>
+</footer>
+
+<script>
+{
+  const g = document.getElementById('gal');
+  const step = dir => {
+    const f = g.querySelector('figure');
+    const w = f ? f.getBoundingClientRect().width + 18 : 300;
+    g.scrollBy({left: dir * w, behavior: 'smooth'});
+  };
+  document.getElementById('prev').addEventListener('click', () => step(-1));
+  document.getElementById('next').addEventListener('click', () => step(1));
+  g.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  });
+}
+</script>
+</body>
+</html>

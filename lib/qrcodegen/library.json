@@ -1,0 +1,3 @@
+{ "name": "qrcodegen", "version": "1.8.0", "license": "MIT",
+  "description": "Project Nayuki's QR Code generator (C), https://github.com/nayuki/QR-Code-generator",
+  "build": { "srcDir": "src", "includeDir": "src" } }

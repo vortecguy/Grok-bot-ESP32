@@ -1,0 +1,2 @@
+{ "name": "espnn", "version": "1.5.0",
+  "build": { "srcDir": "src", "includeDir": "include", "flags": ["-I src/common", "-mlongcalls", "-fno-unroll-loops", "-O2", "-Wno-unused-function"] } }

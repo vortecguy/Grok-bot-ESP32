@@ -1,0 +1,6 @@
+{ "name": "tflm", "version": "1.4.4",
+  "build": { "srcDir": ".", "includeDir": ".",
+    "flags": ["-I third_party/flatbuffers/include", "-DESP_NN", "-DTF_LITE_STATIC_MEMORY", "-DTF_LITE_DISABLE_X86_NEON",
+              "-DFLATBUFFERS_LOCALE_INDEPENDENT=0", "-DFLATBUFFERS_PREFER_PRINTF=1", "-O3", "-Wno-unused-parameter"],
+    "srcFilter": "+<tensorflow/**/*.cc> +<tensorflow/**/*.c>" },
+  "dependencies": [{"name": "espnn"}] }

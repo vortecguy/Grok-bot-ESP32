@@ -1,0 +1,2 @@
+{ "name": "microfrontend", "version": "0.0.0",
+  "build": { "srcDir": "src", "includeDir": "src", "flags": ["-I kissfft"] } }

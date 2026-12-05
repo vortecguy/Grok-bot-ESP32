@@ -1,0 +1,8 @@
+.pio/
+test/host/build/
+.DS_Store
+reference/
+.env
+*.env
+secrets.h
+.vscode/

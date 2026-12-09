@@ -22,6 +22,9 @@ void Config::load() {
     if (p.isKey("tuyasec")) tuyaSecret = p.getString("tuyasec", tuyaSecret);
     if (p.isKey("haurl")) haUrl = p.getString("haurl", haUrl);
     if (p.isKey("hatok")) haToken = p.getString("hatok", haToken);
+    if (p.isKey("devname")) deviceName = p.getString("devname", deviceName);
+    if (p.isKey("house")) houseCode = p.getString("house", houseCode);
+    allowDropIn = p.getBool("dropin", allowDropIn);
     meetingLeadMin = p.getUChar("lead", meetingLeadMin);
     use24h = p.getBool("h24", use24h);
     volume = p.getUChar("vol", volume);
@@ -65,5 +68,8 @@ void Config::save() const {
     p.putString("haurl", haUrl);
     p.putString("hatok", haToken);
     p.putUChar("lead", meetingLeadMin);
+    p.putString("devname", deviceName);
+    p.putString("house", houseCode);
+    p.putBool("dropin", allowDropIn);
     p.end();
 }

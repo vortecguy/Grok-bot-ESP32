@@ -40,6 +40,8 @@ Status: **0.1.0, running on the board** (December 2026).
 | Calendar | The Google Calendar "secret address in iCal format", pasted on the settings page. Read every 10 minutes (`src/Ics.*`, `src/Calendar.*`); Grok announces meetings `lead` minutes before (default 5) and answers "what's on my calendar". |
 | Smart home | **Smart Life / Tuya cloud:** a cloud project on platform.tuya.com (data center matching your app account's region) with the Smart Life app linked by QR code; paste its Access ID and Secret on the settings page. Grok lists devices, looks up what each accepts, and sends commands (`src/Tuya.*`). **Or Home Assistant:** URL + long-lived token; commands go to HA's conversation API (Assist). |
 | Web search | xAI's `web_search` and `x_search` tools, on by default. |
+| Drop-in | "Drop in on Kitchen": a two-way call to another Grok Bot in the home, connected at once (the other side chimes and shows who it is). Works like a speakerphone: speech is sent while someone talks, and each device's mic pauses while its speaker plays. Tap to hang up. Each device can refuse drop-ins (setting). |
+| Announcements | "Make an announcement": after a tone it records your voice until you stop (or tap), then every other Grok Bot plays a chime, "Announcement from Office" in Grok's voice, and your recording. |
 
 ## Layout
 
@@ -56,6 +58,8 @@ Status: **0.1.0, running on the board** (December 2026).
 | `src/Ics.*`, `src/Calendar.*` | iCalendar reader (RRULE, EXDATE, overrides; tested by `test/host/ics_test.cpp`) and the fetch task |
 | `src/Tuya.*` | Tuya cloud OpenAPI client (signed requests, token cache, device list, functions, commands) |
 | `src/Home.*` | Home Assistant conversation API client |
+| `src/Intercom.*` | Drop-in and announcements on the local network: UDP discovery and calls, TCP announcements, AES-128-GCM with a key from the house code |
+| `tools/intercom/peer.py` | A computer as another Grok Bot, for testing drop-in and announcements with one board |
 | `src/Ws.*` | Our WebSocket client (replaces IDF 4.4's, which overflowed on xAI's long Cloudflare headers) |
 | `include/RootCAs.h` | GTS Root R1/R4 + GlobalSign Root CA (api.x.ai's and Google Calendar's chain) |
 | `include/LetsEncryptCAs.h` | ISRG Root X1/X2, for Home Assistant over https |
@@ -88,6 +92,15 @@ PlatformIO isn't installed globally; run it through uv:
 ~/.local/bin/uvx --from platformio pio device monitor                  # serial log
 ```
 
+## Drop-in and announcements
+
+Give every Grok Bot a name and the same house code on its settings page. Devices find each other on the local
+network by UDP broadcast (port 47820) and talk directly; nothing goes through xAI. Every packet is encrypted and
+authenticated with AES-128-GCM under a key made from the house code, so other devices on the network can't join,
+listen or send announcements. The protocol is described at the top of `src/Intercom.cpp`.
+
+Testing with one board: run a computer as a second device with `tools/intercom/peer.py` (see its README).
+
 ## Found on the hardware
 
 - **Partial screen updates must be whole panel rows.** The ST77922 garbles a window narrower than the panel,
@@ -111,7 +124,10 @@ PlatformIO isn't installed globally; run it through uv:
 - **Calendar time zones.** An event's TZID is taken to be the device's own time zone; events created in another
   zone (with a TZID rather than UTC) would be off by the difference.
 - **Development hooks** on the serial port: `t` starts a conversation, `p<text>` starts one with <text> as the
-  first message (tests the tools without speaking).
+  first message (tests the tools without speaking). Intercom: `h<code>` sets a house code until restart,
+  `d<name>` drops in, `a` records an announcement, `x` hangs up.
+- **Drop-in speech detection** uses a fixed level (raw RMS 200, or 3x the noise floor). Quiet speakers across a
+  room may need it lower; room noise above it keeps the other side's microphone paused.
 
 ## Rebuilding the wake word model
 

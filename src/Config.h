@@ -26,6 +26,9 @@ struct Config {
     String tuyaSecret;             // and Access Secret
     String haUrl;                  // Home Assistant, e.g. http://homeassistant.local:8123; empty = none
     String haToken;                // Home Assistant long-lived access token
+    String deviceName;             // for drop-in and announcements ("Kitchen"); empty = "Grok Bot" + id
+    String houseCode;              // shared by the Grok Bots of one home; empty = drop-in and announcements off
+    bool allowDropIn = true;       // others may drop in on this device
 
     bool hasKey() const { return apiKey.length() > 0; }
     void load();

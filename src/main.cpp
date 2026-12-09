@@ -24,6 +24,7 @@
 #include "Config.h"
 #include "Grok.h"
 #include "Home.h"
+#include "Intercom.h"
 #include "Tuya.h"
 #include "Panel.h"
 #include "RootCAs.h"
@@ -97,6 +98,14 @@ WiFiManagerParameter pHaIntro(
 WiFiManagerParameter pHaUrl("haurl", "Home Assistant address, e.g. http://homeassistant.local:8123", "", 100);
 WiFiManagerParameter pHaToken("hatok", "Home Assistant access token (blank keeps the saved one; - removes it)", "",
                               300, "type='password'");
+WiFiManagerParameter pIcIntro(
+    "<hr><p><b>Drop-in and announcements:</b> give each Grok Bot in your home a name and the same house code (any "
+    "phrase you like, the longer the better). Only devices with that code can drop in or announce; everything stays "
+    "on your network and is encrypted with it.</p>");
+WiFiManagerParameter pDevName("devname", "This device's name, e.g. Kitchen", "", 24);
+WiFiManagerParameter pHouse("house", "House code (blank keeps the saved one; - removes it and turns drop-in off)", "",
+                            64, "type='password'");
+WiFiManagerParameter pDropIn("dropin", "Let the others drop in on this device (1 = yes)", "", 1);
 
 void setNum(WiFiManagerParameter& p, int v) {
     char b[8];
@@ -127,6 +136,24 @@ void fillParams() {
     pTuyaSecret.setValue("", pTuyaSecret.getValueLength());
     pHaUrl.setValue(config.haUrl.c_str(), pHaUrl.getValueLength());
     pHaToken.setValue("", pHaToken.getValueLength());
+    pDevName.setValue(config.deviceName.c_str(), pDevName.getValueLength());
+    pHouse.setValue("", pHouse.getValueLength());
+    setNum(pDropIn, config.allowDropIn);
+}
+
+// This device's name for drop-in: the one set, or "Grok Bot" and the end of its MAC address.
+String deviceName() {
+    if (config.deviceName.length()) return config.deviceName;
+    char id[6];
+    snprintf(id, sizeof id, "%04x", (unsigned)((ESP.getEfuseMac() >> 32) & 0xFFFF));
+    return String("Grok Bot ") + id;
+}
+
+void applyIntercom() { intercom::configure(deviceName(), config.houseCode, config.allowDropIn); }
+
+bool intercomBusy() {
+    return intercom::call() != intercom::Call::None || intercom::recording() != intercom::Rec::None ||
+           intercom::playingAnnouncement();
 }
 
 int clampInt(const char* s, int lo, int hi, int fallback) {
@@ -197,7 +224,16 @@ void onSaveParams() {
     haTok.trim();
     if (haTok == "-") config.haToken = "";
     else if (haTok.length()) config.haToken = haTok;
+    String devName = pDevName.getValue();
+    devName.trim();
+    config.deviceName = devName;
+    String house = pHouse.getValue();
+    house.trim();
+    if (house == "-") config.houseCode = "";
+    else if (house.length()) config.houseCode = house;
+    config.allowDropIn = clampInt(pDropIn.getValue(), 0, 1, config.allowDropIn);
     config.save();
+    applyIntercom();
     calendar::setUrl(config.calendarUrl);
     home::configure(config.haUrl, config.haToken);
     tuya::configure(config.tuyaRegion, config.tuyaId, config.tuyaSecret);
@@ -273,7 +309,8 @@ void showNotice(const String& s, uint32_t ms = 3500) {
 }
 
 bool canTalk() {
-    return !config.muted && config.hasKey() && keyState != KeyState::Rejected && WiFi.status() == WL_CONNECTED;
+    return !config.muted && config.hasKey() && keyState != KeyState::Rejected && WiFi.status() == WL_CONNECTED &&
+           !intercomBusy();
 }
 
 // Starts a conversation; with a prompt, Grok speaks first (a reminder or meeting announcement).
@@ -281,6 +318,7 @@ void talk(const String& prompt = String()) {
     if (config.muted) return showNotice("The microphone is off. Tap it to turn it on");
     if (!config.hasKey() || keyState == KeyState::Rejected) return showNotice("Sign in first");
     if (WiFi.status() != WL_CONNECTED) return showNotice("No internet connection");
+    if (intercomBusy()) return;
     grok::Session s;
     s.prompt = prompt;
     s.functions = assistant::functionsJson();
@@ -352,6 +390,10 @@ bool onMainScreen() {
 
 void onTap(int16_t x, int16_t y) {
     if (assistant::ringing()) return assistant::dismiss();  // any tap stops the alarm
+    // During a drop-in a tap anywhere hangs up; while recording an announcement it sends it.
+    if (intercom::call() != intercom::Call::None) return intercom::hangUp();
+    const intercom::Rec r = intercom::recording();
+    if (r == intercom::Rec::Waiting || r == intercom::Rec::Recording) return intercom::stopRecording();
     if (!onMainScreen()) return;
     if (ui::inMic(x, y)) {
         config.muted = !config.muted;
@@ -378,7 +420,10 @@ void handleTouch() {
             longDone = false;
         }
         const uint32_t held = millis() - downMs;
-        if (!longDone && held > 1000 && grok::active() && ui::inAgent(x0, y0)) {
+        if (!longDone && held > 1000 && intercom::call() != intercom::Call::None) {
+            longDone = true;
+            intercom::hangUp();
+        } else if (!longDone && held > 1000 && grok::active() && ui::inAgent(x0, y0)) {
             longDone = true;
             grok::end();
         } else if (!longDone && held > 6000) {
@@ -436,12 +481,38 @@ void render() {
             case grok::State::Error: v.agent = ui::Agent::Error; break;
         }
         v.name = config.agentName.c_str();
+        static String peerName;
+        const intercom::Call call = intercom::call();
+        const intercom::Rec rec = intercom::recording();
         static String alertLine;
         alertLine = assistant::alertLine();
         timers = assistant::timersText();
         v.timers = timers.c_str();
         v.alert = assistant::ringing();
+        if (call != intercom::Call::None) {
+            peerName = intercom::peer();
+            v.name = peerName.c_str();
+            v.mic = config.muted ? ui::Mic::Muted : ui::Mic::Live;
+            v.agent = call == intercom::Call::Calling ? ui::Agent::Thinking
+                      : intercom::hearingPeer()       ? ui::Agent::Speaking
+                                                      : ui::Agent::Listening;
+        } else if (rec == intercom::Rec::Waiting || rec == intercom::Rec::Recording) {
+            v.mic = ui::Mic::Live;
+            v.agent = ui::Agent::Listening;
+        } else if (rec == intercom::Rec::Sending) {
+            v.agent = ui::Agent::Thinking;
+        } else if (intercom::playingAnnouncement()) {
+            peerName = intercom::announcementFrom();
+            v.name = peerName.c_str();
+            v.agent = ui::Agent::Speaking;
+        }
         if ((int32_t)(noticeUntil - now) > 0) status = notice;
+        else if (call == intercom::Call::Calling) status = "Dropping in on " + peerName + "...";
+        else if (call == intercom::Call::Live) status = "Drop-in with " + peerName + "  -  tap to hang up";
+        else if (rec == intercom::Rec::Pending || rec == intercom::Rec::Waiting) status = "Say your announcement";
+        else if (rec == intercom::Rec::Recording) status = "Recording...  tap to send";
+        else if (rec == intercom::Rec::Sending) status = "Sending the announcement...";
+        else if (intercom::playingAnnouncement()) status = "Announcement from " + peerName;
         else if (alertLine.length() && (s == grok::State::Idle || s == grok::State::Error)) status = alertLine;
         else if (s == grok::State::Error) status = grok::errorText();
         else if (s == grok::State::Connecting || s == grok::State::Listening) status = "Listening...";
@@ -450,7 +521,7 @@ void render() {
         else if (config.muted) status = "Microphone off";
         else if (WiFi.status() != WL_CONNECTED) status = "No internet connection";
         else status = config.wakeWord ? "Say \"Hey Grok\" or tap me" : "Tap me to talk";
-        if (config.captions && s == grok::State::Speaking) {
+        if (config.captions && s == grok::State::Speaking && rec == intercom::Rec::None) {
             const String c = grok::caption();  // grows as the speech plays
             if (grok::captionVersion() != capVersion || c.length() != captionLen) {
                 capVersion = grok::captionVersion();
@@ -565,6 +636,8 @@ void setup() {
     assistant::setSpeaker(alarmSpeak);
     calendar::begin();
     calendar::setUrl(config.calendarUrl);
+    intercom::begin();
+    applyIntercom();
     setenv("TZ", config.timezone.c_str(), 1);
     tzset();
     panel::setBrightness(config.brightness);
@@ -584,7 +657,7 @@ void setup() {
     for (WiFiManagerParameter* p : {&pIntro, &pKey, &pSignOut, &pName, &pVoice, &pPersona, &pFollow, &pWake, &pChimes,
                                     &pCaptions, &pSearch, &pVol, &pBright, &pTz, &pH24, &pFlip, &pCalIntro, &pCal,
                                     &pLead, &pTuyaIntro, &pTuyaDc, &pTuyaId, &pTuyaSecret, &pHaIntro, &pHaUrl,
-                                    &pHaToken}) {
+                                    &pHaToken, &pIcIntro, &pDevName, &pHouse, &pDropIn}) {
         wm.addParameter(p);
     }
     const char* menu[] = {"param", "wifi", "info", "restart"};
@@ -608,9 +681,26 @@ void loop() {
     wm.process();
     // Development, on the serial port: "t" starts a conversation, as a tap on the agent does; "p<text>" and a
     // newline starts one with <text> as the user's first message (tests the tools without speaking).
+    // Intercom: "h<code>" sets a house code until restart, "d<name>" drops in, "a" records an announcement,
+    // "x" hangs up.
     while (Serial.available()) {
         const int c = Serial.read();
         if (c == 't' && onMainScreen() && !grok::active()) talk();
+        if (c == 'h') {
+            String code = Serial.readStringUntil('\n');
+            code.trim();
+            intercom::configure(deviceName(), code, config.allowDropIn);
+            Serial.println("[intercom] house code set until restart");
+        }
+        if (c == 'd') {
+            String who = Serial.readStringUntil('\n');
+            who.trim();
+            const String m = intercom::match(who);
+            if (m.length()) intercom::dropIn(m);
+            else Serial.printf("[intercom] no device matches '%s' (online: %s)\n", who.c_str(), intercom::devices().c_str());
+        }
+        if (c == 'a') intercom::announce();
+        if (c == 'x') intercom::hangUp();
         if (c == 'p') {
             String text = Serial.readStringUntil('\n');
             text.trim();
@@ -637,13 +727,18 @@ void loop() {
 
     handleTouch();
     assistant::loop();
-    if (wake::heard()) {
+    intercom::loop(onMainScreen() && !grok::active(), !config.muted);
+    {
+        const String n = intercom::takeNotice();
+        if (n.length()) showNotice(n);
+    }
+    if (wake::heard() && !intercomBusy()) {
         if (assistant::ringing()) assistant::dismiss();  // "Hey Grok" stops the alarm
         else if (onMainScreen() && !grok::active()) talk();
     }
     // A reminder or meeting that is due: Grok says it, or the alarm rings if it can't.
     String prompt, shown;
-    if (!grok::active() && !audio::playing() && assistant::takeAnnouncement(prompt, shown)) {
+    if (!grok::active() && !audio::playing() && !intercomBusy() && assistant::takeAnnouncement(prompt, shown)) {
         Serial.printf("[assistant] announcing: %s\n", shown.c_str());
         if (canTalk() && onMainScreen()) {
             if (config.chimes) audio::chime(audio::Chime::Attention);

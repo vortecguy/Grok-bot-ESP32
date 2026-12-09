@@ -36,6 +36,13 @@ std::atomic<bool> speakingUser{false}, responseDone{false}, heardAny{false};
 std::atomic<bool> responding{false};  // response.created .. response.done: the mic is not sent meanwhile
 bool toolOutputs = false;  // function results were sent: ask for the rest of the answer when this response ends
 bool endAfter = false;     // Grok called end_conversation: hang up once its answer has played
+bool continueThenEnd = false;  // a tool ended the conversation but wants Grok's reply to its result first
+bool quietEnd = false;         // no closing tone (something else takes over the speaker)
+// captureNextReply(): the next reply's audio goes into a buffer instead of the speaker.
+std::atomic<bool> divertArmed{false}, divertOn{false};
+int16_t* divertBuf = nullptr;
+size_t divertMax = 0, divertN = 0;
+void (*divertDone)(size_t) = nullptr;
 std::atomic<bool> sayReq{false};
 String sayText;            // under lock
 uint32_t audioBytes = 0;              // received in the current response, for the log
@@ -106,6 +113,12 @@ void playBase64(const char* b64, size_t len) {
     out += off;
     haveOdd = out & 1;
     if (haveOdd) oddByte = pcm[out - 1];
+    if (divertOn) {
+        const size_t n = std::min(out / 2, divertMax - divertN);
+        memcpy(divertBuf + divertN, pcm, n * 2);
+        divertN += n;
+        return;
+    }
     audio::play((const int16_t*)pcm, out / 2);  // PCM16 little-endian, as the ESP32 is
 }
 
@@ -219,6 +232,10 @@ DeserializationError handleMessage(char* json, size_t len) {
         xSemaphoreGive(lock);
         capVersion++;
         if (st.load() == State::Listening && !speakingUser) setState(State::Thinking);
+        if (divertArmed.exchange(false)) {
+            divertN = 0;
+            divertOn = true;
+        }
     } else if (!strcmp(type, "response.function_call_arguments.done")) {
         const String name = doc["name"] | "";
         const String callId = doc["call_id"] | "";
@@ -226,7 +243,10 @@ DeserializationError handleMessage(char* json, size_t len) {
         if (name == "web_search" || name == "x_search") return DeserializationError::Ok;  // run by xAI itself
         bool end = false;
         const String out = cur.tool ? cur.tool(name, args, end) : String("{\"result\":\"Not available\"}");
-        if (end) {
+        if (end && divertArmed) {  // say something into the capture buffer, then hang up quietly
+            endAfter = continueThenEnd = quietEnd = true;
+        }
+        if (end && !continueThenEnd) {
             endAfter = true;
             if (cur.onGoodbye) cur.onGoodbye();
         } else {
@@ -241,8 +261,9 @@ DeserializationError handleMessage(char* json, size_t len) {
             toolOutputs = true;
         }
     } else if (!strcmp(type, "response.done")) {
-        if (toolOutputs && !endAfter) {  // the answer continues with the function results
+        if (toolOutputs && (!endAfter || continueThenEnd)) {  // the answer continues with the function results
             toolOutputs = false;
+            continueThenEnd = false;
             static const char CREATE[] = "{\"type\":\"response.create\"}";
             send(CREATE, sizeof CREATE - 1);
             Serial.println("[grok] function results sent, answer continues");
@@ -250,6 +271,7 @@ DeserializationError handleMessage(char* json, size_t len) {
         }
         responseDone = true;
         responding = false;
+        if (divertOn.exchange(false) && divertDone) divertDone(divertN);
         const char* status = doc["response"]["status"] | "";
         Serial.printf("[grok] response %s, %u ms of audio, arrival order %s\n", status,
                       (unsigned)(audioBytes / 2 * 1000 / audio::RATE), order.c_str());
@@ -387,13 +409,15 @@ void hangUp() {
 
 void finish(bool error) {
     hangUp();
+    divertArmed = false;
+    if (divertOn.exchange(false) && divertDone) divertDone(divertN);
     if (error) {
         audio::stop();
         if (cur.chimes) audio::chime(audio::Chime::Error);
         errorMs = millis();
         setState(State::Error);
     } else {
-        if (cur.chimes) audio::chime(audio::Chime::Done);
+        if (cur.chimes && !quietEnd) audio::chime(audio::Chime::Done);
         setState(State::Idle);
     }
     Serial.printf("[grok] conversation over (%s)\n", error ? "error" : "ok");
@@ -406,7 +430,8 @@ void finish(bool error) {
 void connect() {
     cur = pending;
     wsConnected = wsClosed = sessionReady = speakingUser = responseDone = heardAny = responding = false;
-    toolOutputs = endAfter = false;
+    toolOutputs = endAfter = continueThenEnd = quietEnd = false;
+    divertArmed = divertOn = false;
     sayReq = false;
     micStats = {};
     haveOdd = false;
@@ -542,6 +567,13 @@ void say(const String& prompt) {
     sayReq = true;
 }
 void end() { endReq = true; }
+
+void captureNextReply(int16_t* buf, size_t maxSamples, void (*done)(size_t samples)) {
+    divertBuf = buf;
+    divertMax = maxSamples;
+    divertDone = done;
+    divertArmed = buf && maxSamples;
+}
 State state() { return st.load(); }
 
 bool active() {

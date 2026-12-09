@@ -13,6 +13,7 @@
 #include "Config.h"
 #include "Grok.h"
 #include "Home.h"
+#include "Intercom.h"
 #include "Tuya.h"
 
 namespace assistant {
@@ -324,6 +325,11 @@ String functionsJson() {
     if (home::configured())
         f += R"JSON(,
 {"type":"function","name":"home_assistant","description":"Control or check the user's smart home devices (lights, plugs, switches, fans, thermostats, locks, covers, scenes) through Home Assistant. Pass one short plain-English command, e.g. 'turn off the kitchen lights', 'set the living room to 50 percent', 'is the garage door open'.","parameters":{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}})JSON";
+    if (intercom::enabled())
+        f += R"JSON(,
+{"type":"function","name":"intercom_devices","description":"List the other Grok Bot devices in the home that are online, by name.","parameters":{"type":"object","properties":{}}},
+{"type":"function","name":"drop_in","description":"Drop in on another Grok Bot in the home: opens a two-way audio call to it at once. Use when the user says 'drop in on <name>' or 'call the <name>'. The conversation with you ends and the call starts.","parameters":{"type":"object","properties":{"device":{"type":"string","description":"The device's name, e.g. Kitchen"}},"required":["device"]}},
+{"type":"function","name":"make_announcement","description":"Make an announcement on every other Grok Bot in the home in the user's own voice. Use when the user says 'announce' or 'make an announcement'. Don't ask what to announce: after a tone the device records what the user says next and sends it.","parameters":{"type":"object","properties":{}}})JSON";
     f += "]";
     return f;
 }
@@ -346,6 +352,14 @@ String instructions() {
              "say briefly what happened.";
     else
         s += " No smart home is connected yet: if asked, say Smart Life can be added on the device's settings page.";
+    if (intercom::enabled()) {
+        const String others = intercom::devices();
+        s += " This device is called " + intercom::name() + ". " +
+             (others.length() ? "The other Grok Bots in the home online now: " + others + "."
+                              : String("No other Grok Bots in the home are online right now.")) +
+             " Use drop_in for 'drop in on <name>' and make_announcement for 'announce': for those, say nothing "
+             "yourself unless the tool tells you to.";
+    }
     s += " When the user says stop, thank you, thanks, that's all, never mind or goodbye, call end_conversation: "
          "after thanks you may first say just \"You're welcome\", after stop say nothing.";
     return s;
@@ -370,7 +384,38 @@ String call(const String& name, const String& args, bool& end) {
         serializeJson(a["commands"], cmds);
         r = result(tuya::control(a["device"] | "", cmds));
     } else if (name == "home_assistant") r = result(home::command(a["command"] | ""));
-    else if (name == "end_conversation") {
+    else if (name == "intercom_devices") {
+        const String d = intercom::devices();
+        r = result(d.length() ? "Online: " + d + "." : String("No other Grok Bots are online."));
+    } else if (name == "drop_in") {
+        const String want = a["device"] | "";
+        const String m = intercom::match(want);
+        const String d = intercom::devices();
+        if (m.isEmpty()) {
+            r = result("No Grok Bot called '" + want + "' is online. " +
+                       (d.length() ? "Online: " + d + "." : String("No other Grok Bots are online.")));
+        } else {
+            intercom::dropIn(m);
+            end = true;
+            r = result("Dropping in on " + m + ".");
+        }
+    } else if (name == "make_announcement") {
+        if (intercom::devices().isEmpty()) {
+            r = result("No other Grok Bots are online to hear an announcement.");
+        } else {
+            intercom::announce();
+            end = true;
+            size_t max = 0;
+            int16_t* buf = intercom::introBuffer(max);
+            if (!intercom::introReady() && buf) {
+                // Grok's reply to this becomes the spoken intro the other devices play; the user doesn't hear it.
+                grok::captureNextReply(buf, max, intercom::introDone);
+                r = result("Say exactly these words and nothing else: \"Announcement from " + intercom::name() + ".\"");
+            } else {
+                r = result("Recording the announcement.");
+            }
+        }
+    } else if (name == "end_conversation") {
         end = true;
         r = result("Ending the conversation.");
     } else r = result("Error: no tool named " + name + ".");

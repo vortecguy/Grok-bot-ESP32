@@ -39,6 +39,10 @@ bool start(const Session& s);    // from the loop task; false if a conversation 
 void interrupt();                // stop Grok talking and listen again
 void say(const String& prompt);  // in the open conversation, ask Grok to say something (sent once it listens)
 void end();                      // hang up
+// From a tool call (on the grok task): Grok's reply to that tool's result is captured into buf (16 kHz mono, up to
+// maxSamples) instead of being played, done() is called with its length, and the conversation then ends without
+// the closing tone. The tool must also set end. Used for the announcement's spoken intro.
+void captureNextReply(int16_t* buf, size_t maxSamples, void (*done)(size_t samples));
 State state();
 bool active();                   // Connecting, Listening, Thinking or Speaking
 bool userSpeaking();             // the server hears the user right now
